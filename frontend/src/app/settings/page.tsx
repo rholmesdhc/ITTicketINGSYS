@@ -26,6 +26,21 @@ export default function Settings() {
   const [loaded, setLoaded] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>({ state: "idle" });
 
+  // Manual trigger for the same Entra group sync the scheduled job (see
+  // backend/entra_sync.py) runs automatically every 24h - lets an admin
+  // force a refresh (e.g. right after adding someone to the group) without
+  // waiting on the schedule. Result is ephemeral (not persisted anywhere),
+  // just feedback for whoever clicked the button.
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncResult, setSyncResult] = useState<{
+    configured: boolean;
+    members_seen?: number;
+    created?: number;
+    linked?: number;
+    skipped_no_email?: number;
+  } | null>(null);
+  const [syncError, setSyncError] = useState("");
+
   // Ticket categories CRUD (tester-requested) - a name-only entity, so a
   // much lighter version of the create/edit modal pattern in users/page.tsx
   // (which has ~8 fields) rather than reusing that component directly.
@@ -301,6 +316,30 @@ export default function Settings() {
     }
   };
 
+  const handleRunSync = async () => {
+    setSyncBusy(true);
+    setSyncError("");
+    setSyncResult(null);
+    const token = localStorage.getItem("token");
+    try {
+      const res = await fetch(`${API_BASE_URL}/users/sync-from-entra`, {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${token}` },
+      });
+      if (isUnauthorized(res)) return;
+      if (res.ok) {
+        setSyncResult(await res.json());
+      } else {
+        const data = await res.json().catch(() => null);
+        setSyncError(data?.detail || "Failed to run the Entra sync");
+      }
+    } catch (e) {
+      setSyncError("Error talking to API");
+    } finally {
+      setSyncBusy(false);
+    }
+  };
+
   // No Save button, same as every other settings/edit surface in this app
   // (ticket detail, users) - toggling immediately persists, with the same
   // Saving/Saved/Failed feedback pattern.
@@ -413,6 +452,44 @@ export default function Settings() {
                 />
               </button>
             </div>
+          </div>
+        )}
+
+        {loaded && (
+          <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-8 mt-6">
+            <h3 className="text-sm font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Entra Directory Sync</h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
+              Creates a requester account for anyone in the Entra sync group who doesn't have one yet, and
+              links anyone who does by email. Runs automatically every 24h - use this to force a refresh now
+              instead of waiting (e.g. right after adding someone to the group).
+            </p>
+            <button
+              onClick={handleRunSync}
+              disabled={syncBusy}
+              className="text-sm bg-medical-blue hover:bg-medical-dark disabled:opacity-60 disabled:cursor-not-allowed text-white px-4 py-2 rounded font-semibold transition-colors cursor-pointer"
+            >
+              {syncBusy ? "Running..." : "Run Sync Now"}
+            </button>
+
+            {syncError && (
+              <div className="mt-4 p-3 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800 rounded text-sm">
+                {syncError}
+              </div>
+            )}
+
+            {syncResult && !syncResult.configured && (
+              <div className="mt-4 p-3 bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 rounded text-sm">
+                Sync isn't configured - ENTRA_SYNC_GROUP_ID and/or the Graph app-only credentials are missing.
+              </div>
+            )}
+
+            {syncResult && syncResult.configured && (
+              <div className="mt-4 p-3 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded text-sm">
+                Checked {syncResult.members_seen} group member{syncResult.members_seen === 1 ? "" : "s"} -
+                created {syncResult.created}, linked {syncResult.linked}
+                {!!syncResult.skipped_no_email && `, skipped ${syncResult.skipped_no_email} with no email on file`}.
+              </div>
+            )}
           </div>
         )}
 
