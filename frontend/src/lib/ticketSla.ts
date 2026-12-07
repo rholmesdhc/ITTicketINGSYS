@@ -12,13 +12,19 @@ export function isResolved(ticket: SlaTicket): boolean {
   return ticket.status === "resolved";
 }
 
+// The SLA clock is paused while waiting on a vendor part; the backend moves
+// the deadline out by the waiting time when the ticket leaves this status.
+export function isSlaPaused(ticket: SlaTicket): boolean {
+  return ticket.status === "awaiting_part";
+}
+
 export function isOverdue(ticket: SlaTicket, now: Date = new Date()): boolean {
-  if (!ticket.sla_deadline || isResolved(ticket)) return false;
+  if (!ticket.sla_deadline || isResolved(ticket) || isSlaPaused(ticket)) return false;
   return new Date(ticket.sla_deadline) < now;
 }
 
 export function isDueWithin(ticket: SlaTicket, hours: number, now: Date = new Date()): boolean {
-  if (!ticket.sla_deadline || isResolved(ticket)) return false;
+  if (!ticket.sla_deadline || isResolved(ticket) || isSlaPaused(ticket)) return false;
   const deadline = new Date(ticket.sla_deadline);
   const diffMs = deadline.getTime() - now.getTime();
   return diffMs >= 0 && diffMs <= hours * 60 * 60 * 1000;
@@ -48,6 +54,7 @@ function humanizeDuration(ms: number): string {
 export function formatRelativeSla(ticket: SlaTicket, now: Date = new Date()): string {
   if (!ticket.sla_deadline) return "No deadline";
   if (isResolved(ticket)) return "Resolved";
+  if (isSlaPaused(ticket)) return "Paused (awaiting part)";
   const deadline = new Date(ticket.sla_deadline);
   const diffMs = deadline.getTime() - now.getTime();
   if (diffMs < 0) return `Overdue by ${humanizeDuration(-diffMs)}`;

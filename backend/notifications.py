@@ -20,7 +20,13 @@ import models
 # message.
 ACCENT = "#0284c7"
 
-STATUS_LABELS = {"open": "Open", "in_progress": "In Progress", "resolved": "Resolved"}
+STATUS_LABELS = {
+    "open": "Open",
+    "in_progress": "In Progress",
+    "awaiting_part": "Awaiting part on order",
+    "part_on_hand": "Part on-hand",
+    "resolved": "Resolved",
+}
 
 
 def _display_name(user: models.User) -> str:
@@ -148,6 +154,22 @@ def build_status_changed(ticket: models.Ticket, recipient: models.User, new_stat
         f"Track it here: {_ticket_url(ticket.id)}"
     )
     return recipient.email, subject, _wrap_html("Status Update", body_html, ticket.id), text_body
+
+
+def build_part_on_hand(ticket: models.Ticket, technician: models.User):
+    # Sent to the assigned technician (not the requester) when a ticket moves
+    # from "Awaiting part on order" to "Part on-hand" - see update_ticket.
+    subject = f"Part on-hand for Ticket #{ticket.id}: {ticket.title}"
+    body_html = f"""
+      <p>Hi {_display_name(technician)},</p>
+      <p>The part for ticket <strong>#{ticket.id}</strong> ({ticket.title}) is now on-hand, so the job can go ahead.</p>
+    """
+    text_body = (
+        f"Hi {_display_name(technician)},\n\n"
+        f"The part for ticket #{ticket.id} ({ticket.title}) is now on-hand, so the job can go ahead.\n\n"
+        f"Ticket: {_ticket_url(ticket.id)}"
+    )
+    return technician.email, subject, _wrap_html("Part On-Hand", body_html, ticket.id), text_body
 
 
 def _onboarding_wrap_html(heading: str, body_html: str, url: str) -> str:
