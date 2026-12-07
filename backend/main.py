@@ -676,9 +676,33 @@ def update_ticket(ticket_id: int, ticket_update: schemas.TicketUpdate, backgroun
     # and corrected to P1 ten hours later should immediately show as
     # overdue, not get a brand new hour of grace it doesn't deserve. Also
     # clears priority_needs_review - a human has now set this themselves.
+    # Time already spent waiting on parts (finished pauses) is added back, so
+    # a priority correction doesn't undo an earlier SLA pause.
     if "priority" in update_data:
-        db_ticket.sla_deadline = sla_deadline_for_priority(update_data["priority"], db_ticket.created_at)
+        base_deadline = sla_deadline_for_priority(update_data["priority"], db_ticket.created_at)
+        db_ticket.sla_deadline = (
+            base_deadline + timedelta(seconds=db_ticket.sla_paused_seconds or 0) if base_deadline else None
+        )
         db_ticket.priority_needs_review = False
+
+    # SLA pause while waiting on a vendor part: entering awaiting_part starts
+    # the pause; leaving it (to any status) pushes the deadline out by the
+    # time spent waiting. Runs after the priority block so a request that
+    # changes both ends up with both adjustments.
+    new_status = update_data.get("status")
+    if new_status == models.TicketStatus.awaiting_part and prev_status != models.TicketStatus.awaiting_part:
+        db_ticket.sla_paused_at = datetime.utcnow()
+    elif (
+        prev_status == models.TicketStatus.awaiting_part
+        and new_status is not None
+        and new_status != models.TicketStatus.awaiting_part
+        and db_ticket.sla_paused_at
+    ):
+        paused_for = datetime.utcnow() - db_ticket.sla_paused_at
+        if db_ticket.sla_deadline:
+            db_ticket.sla_deadline = db_ticket.sla_deadline + paused_for
+        db_ticket.sla_paused_seconds = (db_ticket.sla_paused_seconds or 0) + int(paused_for.total_seconds())
+        db_ticket.sla_paused_at = None
 
     for key, value in update_data.items():
         setattr(db_ticket, key, value)
@@ -723,6 +747,18 @@ def update_ticket(ticket_id: int, ticket_update: schemas.TicketUpdate, backgroun
     if affected_user and affected_user.email and "affected_user_id" in update_data and db_ticket.affected_user_id != prev_affected_user_id:
         to, subject, html, text = notifications.build_ticket_created_for_affected(db_ticket, affected_user, requester)
         background_tasks.add_task(send_mail, to, subject, html, text)
+
+    # Technician-only: the part they were waiting on has arrived, so the
+    # job can go ahead. Only on the awaiting_part -> part_on_hand move.
+    if (
+        prev_status == models.TicketStatus.awaiting_part
+        and db_ticket.status == models.TicketStatus.part_on_hand
+        and db_ticket.tech_id
+    ):
+        assigned_tech = db.query(models.User).filter(models.User.id == db_ticket.tech_id).first()
+        if assigned_tech and assigned_tech.email:
+            to, subject, html, text = notifications.build_part_on_hand(db_ticket, assigned_tech)
+            background_tasks.add_task(send_mail, to, subject, html, text)
 
     return db_ticket
 

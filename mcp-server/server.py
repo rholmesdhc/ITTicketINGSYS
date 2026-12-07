@@ -17,7 +17,7 @@ API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8005")
 # backend/schemas.py's TICKET_CATEGORIES - the source of truth is the
 # backend; these exist so tool docstrings can tell an agent what's valid
 # without it having to guess or read backend source.
-TICKET_STATUSES = ["open", "in_progress", "resolved"]
+TICKET_STATUSES = ["open", "in_progress", "awaiting_part", "part_on_hand", "resolved"]
 TICKET_PRIORITIES = ["P1", "P2", "P3", "P4"]
 
 # Entra ID client-credentials login (see backend/entra_auth.py's
@@ -245,7 +245,8 @@ def search_tickets(
     call with no arguments to list the most recent tickets.
 
     Args:
-        status: Filter by exact status - one of: 'open', 'in_progress', 'resolved'
+        status: Filter by exact status - one of: 'open', 'in_progress',
+            'awaiting_part' (Awaiting part on order), 'part_on_hand' (Part on-hand), 'resolved'
         priority: Filter by exact priority - one of: 'P1', 'P2', 'P3', 'P4'
         category: Filter by exact category name - see list_categories
             (older tickets may carry names no longer on that list)
@@ -326,7 +327,10 @@ def update_ticket(
 
     Args:
         ticket_id: The numeric ticket id to update
-        status: New status - one of: 'open', 'in_progress', 'resolved'
+        status: New status - one of: 'open', 'in_progress',
+            'awaiting_part' (Awaiting part on order: pauses the SLA clock),
+            'part_on_hand' (Part on-hand: emails the assigned technician when
+            set from awaiting_part), 'resolved'
         resolution: Free-text description of how the issue was fixed. Some
             environments require a non-empty resolution before a ticket can
             be set to 'resolved' (an existing resolution from a prior update

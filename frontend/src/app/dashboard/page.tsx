@@ -336,6 +336,8 @@ export default function Dashboard() {
   const statusData = [
     { name: 'Open', value: statusCounts['open'] || 0, color: '#f59e0b' },
     { name: 'In Progress', value: statusCounts['in_progress'] || 0, color: '#3b82f6' },
+    { name: 'Awaiting part on order', value: statusCounts['awaiting_part'] || 0, color: '#a855f7' },
+    { name: 'Part on-hand', value: statusCounts['part_on_hand'] || 0, color: '#14b8a6' },
     { name: 'Resolved', value: statusCounts['resolved'] || 0, color: '#10b981' },
   ].filter(item => item.value > 0);
 
@@ -498,7 +500,7 @@ export default function Dashboard() {
       node: (<>
         <h3 className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase">
           My Open Tickets
-          <MetricInfo text="Your own tickets that aren't resolved yet - either Open or In Progress." />
+          <MetricInfo text="Your own tickets that aren't resolved yet - Open, In Progress, or waiting on a part." />
         </h3>
         <p className="text-3xl font-bold text-amber-500 dark:text-amber-400 mt-2">{myActiveTickets}</p>
         {renderTrend(openTrend, "down")}
@@ -553,7 +555,7 @@ export default function Dashboard() {
     { id: "total", title: "Total Tickets", tooltip: "Every ticket ever filed, regardless of status.", icon: "📊", value: totalTickets, trend: renderGlassTrend(totalTrend, "neutral") },
     { id: "resolved", title: "Resolved", tooltip: "Tickets marked Resolved. The trend compares tickets resolved this week to last week.", icon: "✅", value: resolvedTickets, trend: renderGlassTrend(resolvedTrend, "up") },
   ] : [
-    { id: "my_open", title: "My Open Tickets", tooltip: "Your own tickets that aren't resolved yet - either Open or In Progress.", icon: "🎫", value: myActiveTickets, trend: renderGlassTrend(openTrend, "down") },
+    { id: "my_open", title: "My Open Tickets", tooltip: "Your own tickets that aren't resolved yet - Open, In Progress, or waiting on a part.", icon: "🎫", value: myActiveTickets, trend: renderGlassTrend(openTrend, "down") },
     {
       id: "overdue", title: "Overdue", tooltip: "Your tickets that have passed their SLA deadline without being resolved.", icon: "⏰",
       value: overdueTickets.length,

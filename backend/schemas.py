@@ -157,10 +157,17 @@ class TicketUpdate(BaseModel):
     # so it belongs on this staff-only update, unlike contact_phone below.
     intake_channel: Optional[str] = None
 
-    # Validated here - unlike status/priority above, which aren't (a
-    # pre-existing gap: an invalid value for either hits the Postgres enum
-    # column unvalidated and 500s instead of cleanly 422ing; logged to
-    # docs/TODO.md rather than fixed as a drive-by in this change).
+    # Validated here, so a bad value is a clean 422 rather than a 500 from
+    # the Postgres enum column. (priority is still unvalidated - see
+    # docs/TODO.md.) Kept in sync with models.TicketStatus.
+    @field_validator("status")
+    @classmethod
+    def validate_status(cls, v: Optional[str]) -> Optional[str]:
+        allowed = ("open", "in_progress", "awaiting_part", "part_on_hand", "resolved")
+        if v is not None and v not in allowed:
+            raise ValueError(f"status must be one of: {', '.join(allowed)}")
+        return v
+
     @field_validator("intake_channel")
     @classmethod
     def validate_intake_channel(cls, v: Optional[str]) -> Optional[str]:
@@ -378,6 +385,8 @@ class TicketResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     sla_deadline: Optional[datetime]
+    # Set while the SLA clock is paused (status awaiting_part).
+    sla_paused_at: Optional[datetime] = None
     requester_id: int
     tech_id: Optional[int]
     asset_id: Optional[int]

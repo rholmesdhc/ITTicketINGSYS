@@ -39,12 +39,22 @@ const STATUS_STEPS: { key: string; label: string }[] = [
   { key: "resolved", label: "Resolved" },
 ];
 
+// The part statuses are sub-steps of "In Progress": the dots stay on that
+// step, but the label says what's actually happening.
+const STATUS_STEP_ALIASES: Record<string, { step: string; label: string }> = {
+  awaiting_part: { step: "in_progress", label: "Awaiting part on order" },
+  part_on_hand: { step: "in_progress", label: "Part on-hand" },
+};
+
 function StatusStepper({ status }: { status: string }) {
-  const currentIndex = Math.max(0, STATUS_STEPS.findIndex(s => s.key === status));
+  const alias = STATUS_STEP_ALIASES[status];
+  const stepKey = alias ? alias.step : status;
+  const currentIndex = Math.max(0, STATUS_STEPS.findIndex(s => s.key === stepKey));
+  const label = alias ? alias.label : STATUS_STEPS[currentIndex]?.label || status;
   const isResolved = status === "resolved";
   const activeColor = isResolved ? "bg-emerald-500" : "bg-medical-blue dark:bg-medical-accent";
   return (
-    <div className="flex items-center gap-1" title={STATUS_STEPS[currentIndex]?.label || status}>
+    <div className="flex items-center gap-1" title={label}>
       {STATUS_STEPS.map((step, i) => (
         <div key={step.key} className="flex items-center">
           <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${i <= currentIndex ? activeColor : "bg-slate-200 dark:bg-slate-600"}`} />
@@ -54,7 +64,7 @@ function StatusStepper({ status }: { status: string }) {
         </div>
       ))}
       <span className="ml-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
-        {STATUS_STEPS[currentIndex]?.label || status}
+        {label}
       </span>
     </div>
   );
@@ -677,6 +687,8 @@ export default function Tickets() {
             >
               <option value="open">OPEN</option>
               <option value="in_progress">IN PROGRESS</option>
+              <option value="awaiting_part">AWAITING PART ON ORDER</option>
+              <option value="part_on_hand">PART ON-HAND</option>
               <option value="resolved">RESOLVED</option>
             </select>
           ) : (
@@ -801,6 +813,8 @@ export default function Tickets() {
             >
               <option value="open">OPEN</option>
               <option value="in_progress">IN PROGRESS</option>
+              <option value="awaiting_part">AWAITING PART ON ORDER</option>
+              <option value="part_on_hand">PART ON-HAND</option>
               <option value="resolved">RESOLVED</option>
             </select>
           ) : (
@@ -992,6 +1006,8 @@ export default function Tickets() {
                   <option value="">All Statuses</option>
                   <option value="open">Open</option>
                   <option value="in_progress">In Progress</option>
+                  <option value="awaiting_part">Awaiting part on order</option>
+                  <option value="part_on_hand">Part on-hand</option>
                   <option value="resolved">Resolved</option>
                 </select>
                 <select className="px-3 py-2 border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 rounded-lg text-sm" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
@@ -1117,6 +1133,8 @@ export default function Tickets() {
                     <option value="">Set status...</option>
                     <option value="open">Open</option>
                     <option value="in_progress">In Progress</option>
+                    <option value="awaiting_part">Awaiting part on order</option>
+                    <option value="part_on_hand">Part on-hand</option>
                     <option value="resolved">Resolved</option>
                   </select>
                   <button

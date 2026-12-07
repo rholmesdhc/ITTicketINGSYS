@@ -493,6 +493,8 @@ export default function TicketDetail() {
                     >
                       <option value="open">OPEN</option>
                       <option value="in_progress">IN PROGRESS</option>
+                      <option value="awaiting_part">AWAITING PART ON ORDER</option>
+                      <option value="part_on_hand">PART ON-HAND</option>
                       <option value="resolved">RESOLVED</option>
                     </select>
                   </div>

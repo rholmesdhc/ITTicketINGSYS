@@ -18,6 +18,10 @@ class RoleEnum(str, enum.Enum):
 class TicketStatus(str, enum.Enum):
     open = "open"
     in_progress = "in_progress"
+    # Waiting on a vendor part: the SLA clock pauses (see update_ticket).
+    awaiting_part = "awaiting_part"
+    # The part arrived; moving here from awaiting_part emails the technician.
+    part_on_hand = "part_on_hand"
     resolved = "resolved"
 
 class PriorityTier(str, enum.Enum):
@@ -134,6 +138,12 @@ class Ticket(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     sla_deadline = Column(DateTime, nullable=True)
+    # SLA pause while a ticket is awaiting_part: when the current pause
+    # started (None if not paused), and the total seconds of finished pauses.
+    # The total keeps a later priority correction from dropping time
+    # already spent waiting on parts.
+    sla_paused_at = Column(DateTime, nullable=True)
+    sla_paused_seconds = Column(Integer, nullable=False, default=0, server_default="0")
 
     requester_id = Column(Integer, ForeignKey("users.id"))
     tech_id = Column(Integer, ForeignKey("users.id"), nullable=True)
