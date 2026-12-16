@@ -100,7 +100,12 @@ class User(Base):
     first_name = Column(String)
     last_name = Column(String)
     mi = Column(String, nullable=True)
-    email = Column(String, unique=True, index=True)
+    # Uniqueness is enforced case-insensitively at the DB level (a
+    # functional UNIQUE index on lower(email) - see the
+    # case_insensitive_unique_email migration), not via this column's
+    # own index, since every lookup in the app already matches
+    # case-insensitively and the DB needs to agree.
+    email = Column(String, index=True)
     phone_number = Column(String, nullable=True)
     clinic_site_id = Column(Integer, ForeignKey("clinic_sites.id"), nullable=True)
     # Frontend-owned UI state (theme, dashboard collapse groups) - a flat
